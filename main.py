@@ -1,109 +1,144 @@
-
 import pandas as pd
 from pathlib import Path
 
 # File paths
 BASE_DIR = Path(__file__).resolve().parent
-
 INPUT_DIR = BASE_DIR / "Data" / "Input"
 OUTPUT_DIR = BASE_DIR / "Data" / "Output"
-
-OUTPUT_DIR.mkdir(exist_ok=True)
-
-excel_files = list(INPUT_DIR.glob("*.xlsx"))
-if not excel_files:
-    print("No Excel files found in Input folder!")
-    exit()
-
-print("Available Excel files:")
-
-for i in range(len(excel_files)):
-    print(f"{i + 1}. {excel_files[i].name}")
-
-try:
-    choice = int(input("Choose a file number: "))
-except ValueError:
-    print("Please enter a valid number!")
-    exit()
-if 1 <= choice <= len(excel_files):
-    FILE_PATH = excel_files[choice - 1]
-    print("Selected file:", FILE_PATH.name)
-else:
-    print("Invalid choice!")
-    exit()
-
-# Read Excel file
-df = pd.read_excel(FILE_PATH)
 required_columns = ["Name", "Age", "City", "Salary"]
 
-missing_columns = []
-
-for column in required_columns:
-    if column not in df.columns:
-        missing_columns.append(column)
-
-if missing_columns:
-    print("Missing required columns:", ", ".join(missing_columns))
-    exit()
-
-print("\n\n\nOriginal rows:", len(df))
-original_rows = len(df)
-
-# Remove duplicate rows
-duplicates_count = df.duplicated().sum()
-print("Duplicates found:", duplicates_count)
-df = df.drop_duplicates()
-
-cleaned_rows = len(df)
-removed_rows = original_rows - cleaned_rows
-
-print("Rows removed:", removed_rows)
-
-missing_values = df.isnull().sum()
-total_missing = missing_values.sum()
-
-print("Missing values before cleaning:")
-print(missing_values)
-
-print("Total missing values:", total_missing)
-
-average_age = df["Age"].mean()
-df["Age"] = df["Age"].fillna(average_age)
-
-print("\nAge after filling missing values:")
-print(df["Age"])
-
-df["City"] = df["City"].fillna("Unknown")
+def find_excel_files():
+    excel_files = list(INPUT_DIR.glob("*.xlsx"))
+    return excel_files
 
 
+def show_files(excel_files):
+    print("Available Excel files:")
 
-df["Salary"] = df["Salary"].astype("string")
-df["Salary"] = df["Salary"].fillna("Unknown")
-
-print("\nMissing values after filling:")
-print(df.isnull().sum())
-
-print("\nData after filling missing values:")
-print(df)
+    for i in range(len(excel_files)):
+        print(f"{i + 1}. {excel_files[i].name}")
 
 
-# Save cleaned file
-output_file = OUTPUT_DIR / f"{FILE_PATH.stem}_cleaned.xlsx"
-df.to_excel(output_file, index=False)
+def select_file(excel_files):
+    try:
+        choice = int(input("Choose a file number: "))
+    except ValueError:
+        print("Please enter a valid number!")
+        return None
 
-print("\nCleaning completed!")
-print("Saved to:", output_file)
+    if 1 <= choice <= len(excel_files):
+        file_path = excel_files[choice - 1]
+        print("Selected file:", file_path.name)
+        return file_path
+
+    print("Invalid choice!")
+    return None
+
+def validate_columns(df):
+    missing_columns = []
+
+    for column in required_columns:
+        if column not in df.columns:
+            missing_columns.append(column)
+
+    if missing_columns:
+        print("Missing required columns:", ", ".join(missing_columns))
+        return False
+    return True
 
 
+def read_excel(file_path):
+    try:
+        df = pd.read_excel(file_path)
+    except Exception as e:
+        print("Error reading Excel file:", e)
+        return None
+
+    return df
 
 
+def clean_data(df):
+    original_rows = len(df)
 
-print("\n========== CLEANING REPORT ==========")
+    # Count and remove duplicate rows
+    duplicates_count = int(df.duplicated().sum())
+    df = df.drop_duplicates()
 
-print(f"Original rows: {original_rows}")
-print(f"Duplicates removed: {duplicates_count}")
-print(f"Missing values found: {total_missing}")
-print(f"Rows removed: {removed_rows}")
-print(f"Final rows: {len(df)}")
+    # Count missing values before filling them
+    missing_values = df.isnull().sum()
+    total_missing = int(missing_values.sum())
 
-print("=====================================")
+    # Fill missing values
+    average_age = df["Age"].mean()
+    df["Age"] = df["Age"].fillna(average_age)
+    df["City"] = df["City"].fillna("Unknown")
+    df["Salary"] = df["Salary"].astype("string")
+    df["Salary"] = df["Salary"].fillna("Unknown")
+    if df.isnull().sum().sum() > 0:
+        print("Warning: Missing values still exist!")
+
+    report = {
+        "original_rows": original_rows,
+        "duplicates_removed": duplicates_count,
+        "missing_values_found": total_missing,
+        "rows_removed": original_rows - len(df),
+        "final_rows": len(df),
+    }
+
+    return df, report
+
+
+def main():
+    excel_files = find_excel_files()
+
+    if not excel_files:
+        print("No Excel files found in Input folder!")
+        return
+
+    show_files(excel_files)
+    file_path = select_file(excel_files)
+
+    if file_path is None:
+        return
+
+    df = read_excel(file_path)
+
+    if df is None:
+        return
+
+    if not validate_columns(df):
+        return
+
+    cleaned_df, report = clean_data(df)
+
+    print("\nMissing values after cleaning:")
+    print(cleaned_df.isnull().sum())
+
+    print("\nData after cleaning:")
+    print(cleaned_df)
+
+    # Save the cleaned file
+    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
+    output_file = OUTPUT_DIR / f"{file_path.stem}_cleaned.xlsx"
+
+    try:
+        cleaned_df.to_excel(output_file, index=False)
+    except Exception as e:
+        print("Error saving Excel file:", e)
+        return
+
+    print("\nCleaning completed!")
+    print("Saved to:", output_file)
+
+    print("\n========== CLEANING REPORT ==========")
+    print(f"Original rows: {report['original_rows']}")
+    print(f"Duplicates removed: {report['duplicates_removed']}")
+    print(f"Missing values found: {report['missing_values_found']}")
+    print(f"Rows removed: {report['rows_removed']}")
+    print(f"Final rows: {report['final_rows']}")
+    print("=====================================")
+
+
+if __name__ == "__main__":
+    main()
+    
