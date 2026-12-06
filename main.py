@@ -47,9 +47,9 @@ def validate_columns(df):
     return True
 
 
-def read_excel(file_path):
+def read_excel(file_path, header=0):
     try:
-        df = pd.read_excel(file_path)
+        df = pd.read_excel(file_path, header=header)
     except Exception as e:
         print("Error reading Excel file:", e)
         return None
