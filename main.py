@@ -101,7 +101,8 @@ def main():
     if file_path is None:
         return
 
-    df = read_excel(file_path)
+    header = select_header()
+    df = read_excel(file_path, header=header)
 
     if df is None:
         return
@@ -138,6 +139,19 @@ def main():
     print(f"Final rows: {report['final_rows']}")
     print("=====================================")
 
+def select_header():
+    while True:
+        try:
+            header = int(input("Enter header row number: ")) - 1
+
+            if header < 0:
+                print("Header row must be at least 1!")
+                continue
+
+            return header
+
+        except ValueError:
+            print("Please enter a valid number!")
 
 if __name__ == "__main__":
     main()
